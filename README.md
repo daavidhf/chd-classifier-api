@@ -1,57 +1,34 @@
-# CHD Classifier API — 10-Year Coronary Heart Disease Risk Prediction
+# CHD classifier API: 10-year coronary heart disease risk
 
-End-to-end machine learning pipeline that predicts a patient's 10-year risk of coronary heart disease (CHD) from clinical and lifestyle risk factors, served as a REST API and containerized with Docker.
+A REST API that takes a patient's clinical and lifestyle data and returns their risk of developing coronary heart disease (CHD) in the next 10 years. Behind it there is a logistic regression trained on a cohort of 4,000+ patients. It runs with FastAPI and Docker.
 
-> Built as the final project for **Scientific Programming** (MHEDAS — Master's in Health Data Science, URV), by a 7-person team.
+It started as the final project of **Scientific Programming** (Master's in Health Data Science, URV), built by a team of 7. This repository is my fork of the team's and keeps the full commit history and authorship.
 
-## 🙋 My contribution — David Hidalgo Fàbregas
+## My part (David Hidalgo Fàbregas)
 
-I led the design and deployment of the **API layer**: endpoint design, request/response schema, error handling, and model-loading lifecycle in FastAPI. I also coordinated the technical review across the rest of the pipeline (data cleaning, feature engineering, model validation) built by the team.
+I led the design and deployment of the API: endpoints, request and response schema, error handling, and how the model is loaded in FastAPI. I also coordinated the technical review of the data cleaning, feature engineering and model validation done by the team.
 
-Beyond the API, I structured the task breakdown and designed the overall pipeline and repository layout to support good collaborative practices: a clear branching workflow to avoid merge/version conflicts, and a folder structure that let team members work on different pipeline stages in parallel without blocking each other.
+The task breakdown was mine too, and I designed the pipeline, the repository layout and the branching workflow, so that several people could work on different stages without blocking each other.
 
-[My GitHub profile](https://github.com/daavidhf) · this repo is a fork of the original team repository, preserving full commit history and authorship.
+More about me on [my GitHub profile](https://github.com/daavidhf).
 
-## Overview
+## Run it
 
-- **Cohort:** 4,000+ patient clinical records
-- **Target:** binary classification — 10-year CHD risk (yes/no)
-- **Features:** clinical and lifestyle risk factors — sex, age, smoking status & intensity, blood pressure medication, prior stroke/hypertension, diabetes, total cholesterol, systolic blood pressure, BMI, heart rate, glucose
-- **Final model:** Logistic Regression, selected over Random Forest by cross-validated ROC-AUC. On 844 held-out patients it reached a **ROC-AUC of 0.74** and detected **70% of the CHD cases**
+```bash
+docker build -t chd-classifier-api .
+docker run -p 8000:8000 chd-classifier-api
+```
 
-## Pipeline
+or, with Python 3.11:
 
-1. **Data cleaning & imputation** — missing values handled for glucose, BPMeds, BMI, heart rate, and smoking-related fields
-2. **Exploratory data analysis & normalization**
-3. **Feature selection** — correlation analysis within physiologically related variable groups (blood pressure, metabolic, lifestyle)
-4. **Modeling** — Logistic Regression vs. Random Forest, compared on ROC-AUC, recall, and accuracy
-5. **Validation** — on individual patients: stratified 80/20 train-test split and 5-fold stratified cross-validation on the training set. Only 15% of patients develop CHD, so a patient is flagged as high risk when the predicted risk is above that average
-6. **API design & deployment** — FastAPI service exposing the trained model, containerized with Docker
+```bash
+pip install -r requirements.txt
+uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
 
-## Results
+The API listens on `http://localhost:8000`, and FastAPI generates interactive documentation at `/docs`.
 
-| | Patients | ROC-AUC | Recall | Precision |
-|---|---|---|---|---|
-| Logistic Regression, cross-validation | 3,374 | 0.723 | 0.668 | 0.263 |
-| Random Forest, cross-validation | 3,374 | 0.708 | 0.684 | 0.247 |
-| **Logistic Regression, test set** | 844 | **0.737** | **0.701** | **0.271** |
-
-These figures are saved in `models/metrics.json` every time the model is trained.
-
-**Limitations:** about 7 in 10 patients flagged as high risk do not develop CHD, so the model could only support a first
-screening. Missing values were imputed before splitting the data, and there is no external validation. This is
-coursework, not a tool for clinical use.
-
-## Changes from the team version
-
-The original team project is described in `docs/report.pdf`. This fork corrects two problems:
-
-- **Training data:** the original model was trained on 677 profiles that grouped patients by risk factors and outcome. It is now trained and tested on individual patients.
-- **Scaling:** the original model expected values scaled from 0 to 1, but the API sent them in their original units, so age, blood pressure or glucose hardly changed the prediction. The scaler is now part of the saved model, and the tests check it.
-
-## API usage
-
-The `/predict` endpoint accepts patient data as JSON and returns a risk prediction:
+## Ask for a prediction
 
 ```bash
 curl -X POST http://localhost:8000/predict \
@@ -73,46 +50,43 @@ curl -X POST http://localhost:8000/predict \
 }
 ```
 
-`education` and `diaBP` are part of the input but the model does not use them.
+`education` and `diaBP` are part of the input but the model does not use them. It uses sex, age, smoking status and intensity, blood pressure medication, prior stroke, hypertension, diabetes, total cholesterol, systolic blood pressure, BMI, heart rate and glucose.
 
-Interactive API docs (Swagger UI) are auto-generated by FastAPI at `/docs` once the service is running.
+## How good is the model?
 
-## Tech stack
+| | Patients | ROC-AUC | Recall | Precision |
+|---|---|---|---|---|
+| Logistic Regression, cross-validation | 3,374 | 0.723 | 0.668 | 0.263 |
+| Random Forest, cross-validation | 3,374 | 0.708 | 0.684 | 0.247 |
+| **Logistic Regression, test set** | 844 | **0.737** | **0.701** | **0.271** |
 
-`Python` · `pandas` · `scikit-learn` · `FastAPI` · `Docker` · `Render (deployment)` · `Git/GitHub`
+We compared logistic regression and Random Forest with 5-fold stratified cross-validation on the training set (stratified 80/20 split) and kept the one with the higher ROC-AUC. On 844 patients set aside for testing, it detects **70% of the CHD cases**.
 
-## Repository structure
+Only 15% of patients develop CHD, so a patient is flagged as high risk when the predicted risk is above that average. The price is false alarms: about 7 in 10 flagged patients do not develop CHD, so the model could only support a first screening. Missing values were imputed before splitting the data, and there is no external validation. Please do not use it for clinical decisions.
 
-| Folder | Contents |
-|---|---|
-| `docs/` | Project report and API demo video |
-| `data/` | Data at each pipeline stage (raw → cleaned → processed → aggregated) |
-| `notebooks/` | EDA, feature engineering, and model development, with documented decisions |
-| `src/` | Shared library functions used across notebooks and the API |
-| `models/` | Trained model used by the API (`best_model.joblib`) and its metrics (`metrics.json`) |
-| `api/` | FastAPI service (`main.py`) and its test suite |
-
-## Run locally
-
-Tested with Python 3.11.
-
-```bash
-pip install -r requirements.txt
-uvicorn api.main:app --host 0.0.0.0 --port 8000
-```
-
-Or with Docker:
-
-```bash
-docker build -t chd-classifier-api .
-docker run -p 8000:8000 chd-classifier-api
-```
-
-The API will be available at `http://localhost:8000`.
-
-To train the model again and run the tests:
+To train the model again (which updates `models/metrics.json`) and run the tests:
 
 ```bash
 python -m src.model_validation
 python -m pytest api
 ```
+
+## Changes from the team version
+
+`docs/report.pdf` describes the original project. This fork corrects two problems:
+
+- The original model was trained on 677 profiles that grouped patients by risk factors and outcome. Now it is trained and tested on individual patients.
+- The original model expected values scaled from 0 to 1, but the API sent them in their original units, so age, blood pressure or glucose hardly changed the prediction. The scaler is now saved with the model, and the tests check it.
+
+## Repository structure
+
+| Folder | Contents |
+|---|---|
+| `api/` | FastAPI service (`main.py`) and its tests |
+| `models/` | Model used by the API (`best_model.joblib`) and its metrics (`metrics.json`) |
+| `src/` | Functions shared by the notebooks and the API |
+| `notebooks/` | Data exploration, feature selection by correlation, and the team's first models |
+| `data/` | Data at each stage: raw, cleaned, processed and aggregated |
+| `docs/` | Project report and a video of the API |
+
+Tools: Python, pandas, scikit-learn, FastAPI, Docker, and Render for the deployment.
