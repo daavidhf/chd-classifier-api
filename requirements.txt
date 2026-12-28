@@ -1,14 +1,14 @@
 # --- API and Server ---
-fastapi
-uvicorn
-pydantic
-python-multipart
+fastapi==0.128.0
+uvicorn==0.40.0
+pydantic==2.12.5
 
 # --- Data Science ---
-pandas
-scikit-learn
-joblib
+# The saved model only loads reliably with the version it was trained with
+pandas==2.3.3
+scikit-learn==1.7.2
+joblib==1.5.3
 
 # --- Testing ---
-pytest
-httpx
+pytest==9.0.2
+httpx==0.28.1

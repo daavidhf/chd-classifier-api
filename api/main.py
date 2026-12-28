@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
     model_path = os.path.join(BASE_DIR, "models", "best_model.joblib")
     
     if os.path.exists(model_path):
-        ml_models["pipeline"] = joblib.load(model_path)
+        ml_models["chd"] = joblib.load(model_path)  # pipeline, decision threshold and feature order
         print(f"Model loaded successfully from: {model_path}")
     else:
         print(f"ERROR: Model not found in {model_path}")    
@@ -33,13 +33,13 @@ async def lifespan(app: FastAPI):
     
     # 2. clean memory when turning off
     ml_models.clear()
-    print("API apagada.")
+    print("API stopped.")
 
 # --- INITIALIZE FASTAPI APP ---
 app = FastAPI(
     title="Heart Disease Prediction API",
     description="API for predicting 10-year coronary heart disease risk based on patient data",
-    version="2.0",
+    version="3.0",
     lifespan=lifespan
 )
 
@@ -86,8 +86,8 @@ class PatientInput(BaseModel):
 # --- PREDICTION ENDPOINT ---
 @app.post("/predict")
 def predict_heart_disease(patient: PatientInput):
-    pipeline = ml_models.get("pipeline")
-    if not pipeline:
+    artifact = ml_models.get("chd")
+    if not artifact:
         raise HTTPException(status_code=503, detail="The model is not loaded.")
 
     # 1. Convert what arrives (JSON) to Pandas DataFrame
@@ -105,23 +105,19 @@ def predict_heart_disease(patient: PatientInput):
         raise HTTPException(status_code=400, detail="The data provided was discarded due to cleaning (possible null values in BMI or HeartRate).")
 
     # 4. Ordering columns
-    expected_cols = ['sex', 'age', 'currentSmoker', 
-                     'BPMeds', 'prevalentStroke', 'prevalentHyp', 'diabetes', 'cigsPerDay', 
-                     'totChol', 'sysBP', 'BMI', 'heartRate', 'glucose']
-    df_final = df_clean[expected_cols]
+    df_final = df_clean[artifact["features"]]
 
-    # 5. Predict
+    # 5. Predict (values go in their original units: the pipeline scales them)
     try:
-        prediction = pipeline.predict(df_final)[0]      # Returns [0] or [1]
-        probability = pipeline.predict_proba(df_final)[0] # Returns probabilities [Class0, Class1]
-        risk_percent = round(probability[1] * 100, 2)
+        probability = float(artifact["model"].predict_proba(df_final)[0, 1])  # 10-year CHD risk
+        prediction = int(probability >= artifact["threshold"])
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error during prediction: {str(e)}")
     
     # 6. Return reply
     return {
-        "prediction": int(prediction),
-        "risk_probability": f"{risk_percent}%",
+        "prediction": prediction,
+        "risk_probability": f"{probability * 100:.2f}%",
         "diagnosis": "High Risk of Coronary Heart Disease" if prediction == 1 else "Low Risk"
     }
 
