@@ -17,7 +17,7 @@ Beyond the API, I structured the task breakdown and designed the overall pipelin
 - **Cohort:** 4,000+ patient clinical records
 - **Target:** binary classification — 10-year CHD risk (yes/no)
 - **Features:** clinical and lifestyle risk factors — sex, age, education, smoking status & intensity, blood pressure medication, prior stroke/hypertension, diabetes, total cholesterol, systolic/diastolic blood pressure, BMI, heart rate, glucose
-- **Final model:** Random Forest, selected over Logistic Regression (test ROC-AUC ≈ 0.71), prioritizing **recall** on CHD-positive cases given the clinical cost of false negatives
+- **Final model:** Random Forest, selected over Logistic Regression by cross-validated ROC-AUC. It reached a test ROC-AUC of about 0.71 on aggregated patient profiles (see Validation)
 
 ## Pipeline
 
@@ -25,7 +25,7 @@ Beyond the API, I structured the task breakdown and designed the overall pipelin
 2. **Exploratory data analysis & normalization**
 3. **Feature selection** — correlation analysis within physiologically related variable groups (blood pressure, metabolic, lifestyle)
 4. **Modeling** — Logistic Regression vs. Random Forest, compared on ROC-AUC, recall, and accuracy
-5. **Validation** — stratified 80/20 train-test split, 5-fold stratified cross-validation, class weighting to address class imbalance
+5. **Validation** — done on 677 profiles that group patients with the same sex, age, risk factors and outcome, not on individual patients: stratified 80/20 train-test split, 5-fold stratified cross-validation, class weighting to address class imbalance
 6. **API design & deployment** — FastAPI service exposing the trained model, containerized with Docker
 
 ## API usage
